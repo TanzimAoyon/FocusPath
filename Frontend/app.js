@@ -125,6 +125,7 @@ async function authorizedFetch(url,options={}){
   if(activeAccount!==account)throw new Error('The active account changed before sync completed.');
   account.accessToken=refreshed.session.access_token;
   account.refreshToken=refreshed.session.refresh_token||account.refreshToken;
+  localStorage.setItem('focuspathActiveAccount',JSON.stringify(account));
   response=await request(account.accessToken);
   return response;
 }
@@ -609,7 +610,7 @@ function playAchievementTone(){
     });
   }catch(e){}
 }
-function showView(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));$('view-'+v)?.classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));let titles={home:'Small steps. Clear direction.',roadmap:'Your path, one stage at a time.',goals:'Your goals, milestones, and progress.',todos:'Plan and prioritise tasks.',practice:'Practice sessions.',profile:'Your progress profile.',daily:'Focus on what matters today.',lesson:'Your next small win.'};$('pageTitle').textContent=titles[v]||'Your focus journey';renderGoalHome();if(v==='roadmap')renderRoadmaps();if(v==='daily')renderDaily();if(v==='goals')renderGoals();if(v==='todos')renderTodos();if(v==='practice')renderPractices();if(v==='profile'){renderProfileData();renderProfile('week')}window.scrollTo({top:0,behavior:'smooth'})}
+function showView(v){localStorage.setItem('focuspathActiveView',v);document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));$('view-'+v)?.classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));let titles={home:'Small steps. Clear direction.',roadmap:'Your path, one stage at a time.',goals:'Your goals, milestones, and progress.',todos:'Plan and prioritise tasks.',practice:'Practice sessions.',profile:'Your progress profile.',daily:'Focus on what matters today.',lesson:'Your next small win.'};$('pageTitle').textContent=titles[v]||'Your focus journey';renderGoalHome();if(v==='roadmap')renderRoadmaps();if(v==='daily')renderDaily();if(v==='goals')renderGoals();if(v==='todos')renderTodos();if(v==='practice')renderPractices();if(v==='profile'){renderProfileData();renderProfile('week')}window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 function openNextLesson(){const goal=activeGoal(),completed=goal?.completed||data.completed||[];let i=stages.findIndex((s,j)=>isStageUnlocked(j,goal)&&!completed.includes(j));if(i<0){showToast('All available stages completed. Continue your mid-term practice.');showView('roadmap');return}openStage(i)}
 function openStage(i){const goal=activeGoal();if(!isStageUnlocked(i,goal)){showToast('This step unlocks as your milestone progress grows.');return}currentStage=i;renderLesson();showView('lesson')}
@@ -882,6 +883,7 @@ function renderAllAppData(){
 function enterApp(account){
  authenticated=true;
  activeAccount=account;
+ localStorage.setItem('focuspathActiveAccount',JSON.stringify(account));
  data=account.guest?load():loadAccountState(account.userId);
  if(!account.guest){
    data.profile=data.profile||{};
@@ -894,6 +896,7 @@ function enterApp(account){
  $('authPassword').value='';
  $('signupPassword').value='';
  renderAllAppData();
+ const savedView=localStorage.getItem('focuspathActiveView');if(savedView&&$('view-'+savedView))showView(savedView);
  if(!account.guest&&!serverInitialized){
    serverInitialized=true;
    generateMissingGoalRoadmaps();
@@ -953,6 +956,7 @@ async function logoutAccount(){
   authenticated=false;
   activeAccount=null;
   serverInitialized=false;
+  localStorage.removeItem('focuspathActiveAccount');localStorage.removeItem('focuspathActiveView');
   $('appShell').style.display='none';
   $('authGate').hidden=false;
   $('authEmail').value='';
@@ -967,3 +971,4 @@ function requestNotifications(){if(!('Notification'in window)){showToast('This b
 function loadReview(){let r=data.review||{};['reviewWins','reviewBlocks','reviewEnergy','reviewNext','restPlan'].forEach(id=>$(id).value=r[id]||'')}function saveReview(){data.review={};['reviewWins','reviewBlocks','reviewEnergy','reviewNext','restPlan'].forEach(id=>data.review[id]=$(id).value);persist();$('reviewSaved').textContent='Saved ✓';showToast('Weekly review saved. One improvement is enough.')}setupProfileAccount();setAuthMode('login');renderProfileData();renderStats();renderRoadmaps();renderGoals();renderDaily();renderTodos();renderPractices();
 $('todoDate').value=todayKey();$('practiceDate').value=todayKey();
 setInterval(()=>{if(!authenticated)return;let now=new Date(),key=todayKey(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');(data.todos||[]).forEach(t=>{if(!t.done&&t.reminder&&!t.reminded&&t.date===key&&t.time&&t.time===hm&&'Notification'in window&&Notification.permission==='granted'){new Notification('FocusPath reminder',{body:t.title});t.reminded=true;persist()}})},30000);
+try{const savedAccount=JSON.parse(localStorage.getItem('focuspathActiveAccount')||'null');if(savedAccount&&(savedAccount.guest||savedAccount.accessToken))enterApp(savedAccount)}catch(e){}
