@@ -311,16 +311,21 @@ async function loadMilestoneSuggestions(requestId,goal,milestone){
     const payload=await response.json().catch(()=>({}));
     if(milestoneActionContext!==context||milestoneRequestId!==requestId)return;
     if(!response.ok)throw new Error(payload.error||`Suggestion request failed (${response.status}).`);
-    const tasks=Array.isArray(payload.tasks)?payload.tasks:[];
-    const practices=Array.isArray(payload.practices)?payload.practices:[];
-    const normalize=(items,kind)=>items.slice(0,2).map(item=>{
-      const title=String(item?.title||'').trim();
-      const description=String(kind==='task'?item?.details:item?.plan||'').trim();
+    const tasks=Array.isArray(payload?.tasks)?payload.tasks:[];
+    const practices=Array.isArray(payload?.practices)?payload.practices:[];
+    const normalize=(items,kind)=>items.map(item=>{
+      if(!item||typeof item!=='object'||Array.isArray(item))return null;
+      const title=String(item.title??'').trim();
+      const rawDescription=kind==='task'
+        ?item.details??item.description??item.plan??''
+        :item.plan??item.description??item.details??'';
+      const description=String(rawDescription).trim();
       if(!title||!description)return null;
-      const priority=['high','medium','low'].includes(item.priority)?item.priority:'medium';
+      const rawPriority=String(item.priority||'').toLowerCase();
+      const priority=['high','medium','low'].includes(rawPriority)?rawPriority:'medium';
       const duration=[10,15,25,40,50,60,90].includes(Number(item.duration))?Number(item.duration):25;
       return {title,description,priority,duration};
-    }).filter(Boolean);
+    }).filter(Boolean).slice(0,2);
     const suggestions={tasks:normalize(tasks,'task'),practices:normalize(practices,'practice')};
     if(!suggestions.tasks.length||!suggestions.practices.length)throw new Error('The AI response did not include both task and practice suggestions. Try again or create your own.');
     context.suggestions=suggestions;

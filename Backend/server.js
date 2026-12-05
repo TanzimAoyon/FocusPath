@@ -218,6 +218,47 @@ Milestone title: ${milestoneTitle}
 Milestone outcome: ${milestoneDescription}
 Progress already earned in this milestone: ${milestoneProgress}%
 Make every suggestion directly relevant to the goal and selected milestone. Respect the user's current progress: provide an achievable next action, not work that assumes later skills are already learned. Make the two tasks and two practice sessions distinct and specific. Task details and practice plans must describe concrete actions. Use durations from 10, 15, 25, 40, 50, 60, or 90 minutes. Do not include generic focus or motivation advice.`;
+    const prioritySchema = { type: 'STRING', enum: ['high', 'medium', 'low'] };
+    const durationSchema = { type: 'INTEGER', enum: [10, 15, 25, 40, 50, 60, 90] };
+    const responseSchema = {
+      type: 'OBJECT',
+      properties: {
+        tasks: {
+          type: 'ARRAY',
+          minItems: 2,
+          maxItems: 2,
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              details: { type: 'STRING' },
+              priority: prioritySchema,
+              duration: durationSchema
+            },
+            required: ['title', 'details', 'priority', 'duration'],
+            propertyOrdering: ['title', 'details', 'priority', 'duration']
+          }
+        },
+        practices: {
+          type: 'ARRAY',
+          minItems: 2,
+          maxItems: 2,
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              plan: { type: 'STRING' },
+              priority: prioritySchema,
+              duration: durationSchema
+            },
+            required: ['title', 'plan', 'priority', 'duration'],
+            propertyOrdering: ['title', 'plan', 'priority', 'duration']
+          }
+        }
+      },
+      required: ['tasks', 'practices'],
+      propertyOrdering: ['tasks', 'practices']
+    };
 
     let response;
     let details = '';
@@ -229,7 +270,12 @@ Make every suggestion directly relevant to the goal and selected milestone. Resp
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, responseMimeType: 'application/json' }
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 2048,
+              responseMimeType: 'application/json',
+              responseSchema
+            }
           })
         }
       );
@@ -242,11 +288,37 @@ Make every suggestion directly relevant to the goal and selected milestone. Resp
       return res.status(response.status).json({ error: 'Gemini milestone suggestions failed.', details });
     }
     const result = await response.json();
-    const text = result.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const text = result.candidates?.[0]?.content?.parts
+      ?.map(part => typeof part.text === 'string' ? part.text : '')
+      .join('')
+      .trim();
+    if (!text) {
+      return res.status(502).json({ error: 'Gemini returned empty milestone suggestions.' });
+    }
     let suggestions;
     try { suggestions = JSON.parse(text); }
     catch { return res.status(502).json({ error: 'Gemini returned invalid milestone suggestions.' }); }
-    res.json(suggestions);
+    const normalizeItems = (items, descriptionField) => {
+      if (!Array.isArray(items) || items.length !== 2) return null;
+      const allowedDurations = [10, 15, 25, 40, 50, 60, 90];
+      const normalized = items.map(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+        const title = typeof item.title === 'string' ? item.title.trim() : '';
+        const description = typeof item[descriptionField] === 'string' ? item[descriptionField].trim() : '';
+        const priority = item.priority;
+        const duration = Number(item.duration);
+        if (!title || !description || !['high', 'medium', 'low'].includes(priority) ||
+            !allowedDurations.includes(duration)) return null;
+        return { title, [descriptionField]: description, priority, duration };
+      });
+      return normalized.every(Boolean) ? normalized : null;
+    };
+    const tasks = normalizeItems(suggestions?.tasks, 'details');
+    const practices = normalizeItems(suggestions?.practices, 'plan');
+    if (!tasks || !practices) {
+      return res.status(502).json({ error: 'Gemini returned incomplete milestone suggestions.' });
+    }
+    res.json({ tasks, practices });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
