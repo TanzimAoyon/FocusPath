@@ -225,8 +225,8 @@ Make every suggestion directly relevant to the goal and selected milestone. Resp
       properties: {
         tasks: {
           type: 'ARRAY',
-          minItems: 2,
-          maxItems: 2,
+          minItems: '2',
+          maxItems: '2',
           items: {
             type: 'OBJECT',
             properties: {
@@ -241,8 +241,8 @@ Make every suggestion directly relevant to the goal and selected milestone. Resp
         },
         practices: {
           type: 'ARRAY',
-          minItems: 2,
-          maxItems: 2,
+          minItems: '2',
+          maxItems: '2',
           items: {
             type: 'OBJECT',
             properties: {
@@ -285,7 +285,19 @@ Make every suggestion directly relevant to the goal and selected milestone. Resp
       if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1500));
     }
     if (!response.ok) {
-      return res.status(response.status).json({ error: 'Gemini milestone suggestions failed.', details });
+      let upstreamDetails = details;
+      try {
+        const upstreamError = JSON.parse(details);
+        upstreamDetails = upstreamError.error?.message || upstreamError.message || details;
+      } catch {}
+      upstreamDetails = String(upstreamDetails || `Gemini returned HTTP ${response.status}.`)
+        .replace(/\bAIza[0-9A-Za-z_-]{30,}\b/g, '[redacted]')
+        .slice(0, 500);
+      console.error(`Gemini milestone suggestions failed (${response.status}): ${upstreamDetails}`);
+      return res.status(response.status).json({
+        error: 'Gemini milestone suggestions failed.',
+        details: upstreamDetails
+      });
     }
     const result = await response.json();
     const text = result.candidates?.[0]?.content?.parts

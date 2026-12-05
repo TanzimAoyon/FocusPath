@@ -310,7 +310,11 @@ async function loadMilestoneSuggestions(requestId,goal,milestone){
     });
     const payload=await response.json().catch(()=>({}));
     if(milestoneActionContext!==context||milestoneRequestId!==requestId)return;
-    if(!response.ok)throw new Error(payload.error||`Suggestion request failed (${response.status}).`);
+    if(!response.ok){
+      const message=payload.error||`Suggestion request failed (${response.status}).`;
+      const details=typeof payload.details==='string'?payload.details.trim():'';
+      throw new Error(details?`${message} ${details}`:message);
+    }
     const tasks=Array.isArray(payload?.tasks)?payload.tasks:[];
     const practices=Array.isArray(payload?.practices)?payload.practices:[];
     const normalize=(items,kind)=>items.map(item=>{
