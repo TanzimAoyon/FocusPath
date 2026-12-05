@@ -18,11 +18,8 @@ function fresh(){
  const now=todayKey();const tomorrow=plusDays(1);
  return{completed:[0,1,2],xp:420,streak:5,lastDone:now,activeDays:active,stageNotes:{0:'I want to build real projects consistently.',1:'Short: finish the prototype. Mid: complete the web course. Long: land a junior developer role.'},stepChecks:{},stageStepNotes:{},profile:{name:'Alex Morgan',handle:'alexfocus',email:'alex.morgan@example.com',bio:'Computer science student building consistent focus habits.',avatar:'🦊'},goals:[{id:'demo-goal-1',title:'Become confident in web development',why:'I want to build useful products and prepare for a junior developer role.',short:'Finish and deploy a small FocusPath prototype this month',mid:'Complete guided web development practice and build an independent project',long:'Create three strong portfolio projects and prepare for a junior developer role',shortProgress:100,midProgress:45,longProgress:18,progress:18,status:'active',targetDate:tomorrow,nextStep:'Finish the dashboard wireframe',log:[{date:now,text:'Reviewed the roadmap and scheduled a 25-minute coding session.',progress:18}],roadmap:{quote:'Small, well-practised steps make a developer’s confidence grow.',shortMilestones:[{title:'First working build',description:'Finish and deploy a small FocusPath prototype.'},{title:'Core coding rhythm',description:'Practice JavaScript concepts several times each week.'},{title:'Independent build',description:'Explain and complete one small project without copying it step-by-step.'}],midMilestone:{description:'Complete guided web development practice and build an independent project'},longMilestone:{description:'Create three strong portfolio projects and prepare for a junior developer role'},tasks:['Finish the dashboard wireframe','Practice JavaScript functions','Review the database schema'] },createdAt:now},{id:'demo-goal-2',title:'Learn to play acoustic guitar',why:'I want to build a musical skill through consistent daily practice and eventually play full songs confidently.',short:'Build clean chord changes and play a short progression steadily',mid:'Play three complete songs and move between common chords without stopping',long:'Perform a short acoustic set confidently with accurate timing and expression',shortProgress:100,midProgress:100,longProgress:100,progress:100,status:'done',targetDate:tomorrow,nextStep:'Review and maintain the routine',completed:[0,1,2,3,4,5,6],log:[{date:now,text:'Completed every roadmap stage and reached the long-term guitar milestone.',progress:100}],roadmap:{quote:'Repetition turns unfamiliar chords into music.',shortMilestones:[{title:'Clean chord control',description:'Change between G, C, D, and Em cleanly for short loops.'},{title:'Steady rhythm',description:'Keep a consistent down-strum rhythm for one complete progression.'},{title:'First short song',description:'Play a simple song slowly from beginning to end.'}],midMilestone:{description:'Play three complete songs and move between common chords without stopping'},longMilestone:{description:'Perform a short acoustic set confidently with accurate timing and expression'},tasks:['Practise chord changes','Record one song rehearsal','Review timing and expression']},createdAt:now}],goalProgressLogs:{},daily:{tasks:[{text:'Finish portfolio wireframe',done:true},{text:'Practice JavaScript array methods',done:false},{text:'Review database schema',done:false}],blockTime:'25',energy:'high',blockNote:'Finish portfolio wireframe'},habits:{social:true,errands:false,sleep:true,break:true},review:{wins:'Built a consistent morning routine.',blocks:'Phone notifications interrupted two study blocks.',energy:'Mornings before 11 am.',next:'Keep the phone out of reach for 25-minute blocks.',restPlan:'Keep Sundays light and resume Monday.'},minutes:'25',sound:'rain',shield:{focusMode:true,dnd:false,ready:true},focusSessions:7,todos:[{id:'demo-task-1',title:'Finish portfolio wireframe',priority:'high',date:now,time:'10:00',duration:25,notes:'Add desktop and mobile versions',reminder:true,done:true,createdAt:now,reminded:false},{id:'demo-task-2',title:'Practice JavaScript array methods',priority:'medium',date:now,time:'14:00',duration:25,notes:'Complete map, filter, and reduce exercises',reminder:true,done:false,createdAt:now,reminded:false},{id:'demo-task-3',title:'Review database schema',priority:'low',date:tomorrow,time:'11:00',duration:40,notes:'Check table relationships and sample queries',reminder:false,done:false,createdAt:now,reminded:false}],practices:[{id:'demo-practice-1',title:'JavaScript functions practice',date:now,time:'16:00',duration:25,plan:'Write five functions and test edge cases.',done:false,createdAt:now},{id:'demo-practice-2',title:'CSS Grid practice',date:tomorrow,time:'09:30',duration:40,plan:'Rebuild the dashboard layout using Grid.',done:false,createdAt:now}],history,pauseCount:2,pauseByHour:{9:1,14:1},focusByHour:{9:3,10:2,14:2,16:1},todoFilter:'today',practiceFilter:'today',lastRewardDate:now}
 }
-function ensureDemoGoals(state){
-  const demo=fresh();
+function ensureGoalState(state){
   state.goals=state.goals||[];
-  const completedDemo=demo.goals.find(g=>g.id==='demo-goal-2');
-  if(completedDemo&&!state.goals.some(g=>g.id==='demo-goal-2'))state.goals.push(completedDemo);
   if(state.activeGoalId&&!state.goals.some(goal=>goal.id===state.activeGoalId))state.activeGoalId=null;
   const legacyCompleted=Array.isArray(state.completed)?state.completed.slice():[0,1];
   state.goals.forEach((goal,index)=>{
@@ -63,7 +60,7 @@ function load(){
     let raw=localStorage.getItem('focuspathNotesV1');
     if(!raw){
       let demo=fresh();
-      ensureDemoGoals(demo);
+      ensureGoalState(demo);
       demo.demoSeeded=true;
       localStorage.setItem('focuspathNotesV1',JSON.stringify(demo));
       return demo;
@@ -77,7 +74,7 @@ function load(){
     }
     const merged={...fresh(),...saved,demoSeeded:saved.demoSeeded===true};
     delete merged.account;
-    ensureDemoGoals(merged);
+    ensureGoalState(merged);
     localStorage.setItem('focuspathNotesV1',JSON.stringify(merged));
     return merged;
   }catch(e){
@@ -88,19 +85,56 @@ function load(){
   }
 }
 function accountStorageKey(userId){return 'focuspathNotesV1:user:'+userId}
+function emptyAccountState(){
+  return{
+    completed:[],xp:0,streak:0,lastDone:null,activeDays:[],stageNotes:{},stepChecks:{},stageStepNotes:{},
+    profile:{name:'',handle:'',email:'',bio:'',avatar:'👤'},goals:[],activeGoalId:null,goalProgressLogs:{},
+    daily:{tasks:[],blockTime:'25',energy:'medium',blockNote:''},
+    habits:{social:false,errands:false,sleep:false,break:false},
+    review:{wins:'',blocks:'',energy:'',next:'',restPlan:''},
+    minutes:'25',sound:'none',shield:{focusMode:false,dnd:false,ready:false},focusSessions:0,
+    todos:[],practices:[],history:[],pauseCount:0,pauseByHour:{},focusByHour:{},
+    todoFilter:'today',practiceFilter:'today',lastRewardDate:null
+  };
+}
+function normalizeAccountState(state){
+  const defaults=emptyAccountState();
+  state.goals=Array.isArray(state.goals)?state.goals:[];
+  state.todos=Array.isArray(state.todos)?state.todos:[];
+  state.practices=Array.isArray(state.practices)?state.practices:[];
+  state.history=Array.isArray(state.history)?state.history:[];
+  state.activeDays=Array.isArray(state.activeDays)?state.activeDays:[];
+  state.completed=Array.isArray(state.completed)?state.completed:[];
+  state.profile={...defaults.profile,...(state.profile||{})};
+  state.daily={...defaults.daily,...(state.daily||{})};
+  state.habits={...defaults.habits,...(state.habits||{})};
+  state.review={...defaults.review,...(state.review||{})};
+  state.shield={...defaults.shield,...(state.shield||{})};
+  state.stageNotes=state.stageNotes||{};
+  state.stepChecks=state.stepChecks||{};
+  state.stageStepNotes=state.stageStepNotes||{};
+  state.goalProgressLogs=state.goalProgressLogs||{};
+  state.pauseByHour=state.pauseByHour||{};
+  state.focusByHour=state.focusByHour||{};
+  state.xp=Number(state.xp)||0;
+  state.streak=Number(state.streak)||0;
+  state.focusSessions=Number(state.focusSessions)||0;
+  state.pauseCount=Number(state.pauseCount)||0;
+  ensureGoalState(state);
+  return state;
+}
 function loadAccountState(userId){
-  if(!userId){const state=fresh();ensureDemoGoals(state);return state}
+  if(!userId)return emptyAccountState();
   try{
     const raw=localStorage.getItem(accountStorageKey(userId));
-    if(!raw){const state=fresh();ensureDemoGoals(state);return state}
+    if(!raw)return emptyAccountState();
     const saved=JSON.parse(raw);
-    const state={...fresh(),...saved,demoSeeded:saved.demoSeeded===true};
+    const state=normalizeAccountState({...emptyAccountState(),...saved});
     delete state.account;
-    ensureDemoGoals(state);
     return state;
   }catch(error){
     console.error('Could not load this account’s browser cache:',error.message);
-    const state=fresh();ensureDemoGoals(state);return state;
+    return emptyAccountState();
   }
 }
 function localStateKey(){
@@ -166,11 +200,9 @@ async function loadFromServer(){
       persist();
       return;
     }
-    const looksEmpty=serverData.demoSeeded!==true && (serverData.xp||0)===0 && !(serverData.todos||[]).length && !(serverData.goals||[]).length;
-    data=looksEmpty?fresh():{...fresh(),...serverData};
+    if(typeof serverData!=='object'||Array.isArray(serverData))throw new Error('Cloud data has an invalid format.');
+    data=normalizeAccountState({...emptyAccountState(),...serverData});
     delete data.account;
-    ensureDemoGoals(data);
-    data.demoSeeded=true;
     localStorage.setItem(localStateKey(),JSON.stringify(data));
     renderAllAppData();
     generateMissingGoalRoadmaps();
@@ -505,7 +537,7 @@ function refreshGoalProgress(goal){
   normalizeGoalRoadmap(goal);
   return unlocks;
 }
-function roadmapHTML(full){const goal=activeGoal();return stages.map((s,i)=>{const completedForView=goal?.completed||[0,1];let done=completedForView.includes(i);let unlocked=isStageUnlocked(i,goal);let firstOpen=stages.findIndex((x,j)=>isStageUnlocked(j,goal)&&!completedForView.includes(j));let current=firstOpen===i;let state=done?'done':!unlocked?'locked':current?'current':'';return `<div class="stage ${state}"><button class="node" ${unlocked?'':'disabled'} onclick="openStage(${i})" aria-label="Open ${s.title}">${s.emoji}</button><div class="stage-info"><div class="stage-title">${s.title}</div><div class="stage-desc">${s.desc}</div><div class="stage-meta">${done?'✓ Completed':!unlocked?'🔒 Locked by milestone progress':current?'▶ Next suggested · '+s.time:'○ Available · '+s.time}</div></div></div>`}).join('')}
+function roadmapHTML(full){const goal=activeGoal();return stages.map((s,i)=>{const completedForView=goal?.completed||[];let done=completedForView.includes(i);let unlocked=isStageUnlocked(i,goal);let firstOpen=stages.findIndex((x,j)=>isStageUnlocked(j,goal)&&!completedForView.includes(j));let current=firstOpen===i;let state=done?'done':!unlocked?'locked':current?'current':'';return `<div class="stage ${state}"><button class="node" ${unlocked?'':'disabled'} onclick="openStage(${i})" aria-label="Open ${s.title}">${s.emoji}</button><div class="stage-info"><div class="stage-title">${s.title}</div><div class="stage-desc">${s.desc}</div><div class="stage-meta">${done?'✓ Completed':!unlocked?'🔒 Locked by milestone progress':current?'▶ Next suggested · '+s.time:'○ Available · '+s.time}</div></div></div>`}).join('')}
 function renderRoadmaps(){$('homeRoadmap').innerHTML=roadmapHTML(false);$('fullRoadmap').innerHTML=roadmapHTML(true)}
 
 function openGoalRoadmap(id){
@@ -523,17 +555,22 @@ function openGoalRoadmap(id){
 
 function renderGoalHome(){
   const goal=activeGoal();
-  if(!goal)return;
-  const quote=goal.roadmap?.quote;
   const quoteEl=document.querySelector('.quote');
+  const heroText=$('heroText');
+  const note=document.querySelector('.sidebar-note');
+  if(!goal){
+    if(quoteEl)quoteEl.innerHTML='<b>Start with your goal</b>Your focus journey begins with what matters to you.';
+    if(heroText)heroText.textContent='Create your first goal to build a personalized roadmap.';
+    if(note)note.innerHTML='<strong>🌱 Your focus journey</strong>Choose a goal to create a path that fits you.';
+    return;
+  }
+  const quote=goal.roadmap?.quote;
   if(quoteEl&&quote){
     quoteEl.innerHTML=`<b>For your goal: ${escapeHTML(goal.title)}</b>“${escapeHTML(quote)}”`;
   }
-  const heroText=$('heroText');
   if(heroText){
     heroText.textContent=`${goal.nextStep?'Next: '+goal.nextStep+'. ':''}${goal.mid?'Your mid-term milestone: '+goal.mid:''}`;
   }
-  const note=document.querySelector('.sidebar-note');
   if(note){
     note.innerHTML=`<strong>🌱 ${escapeHTML(goal.title)}</strong>${escapeHTML(goal.roadmap?.quote||goal.nextStep||'Make the next useful step small and specific.')}`;
   }
