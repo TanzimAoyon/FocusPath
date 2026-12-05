@@ -217,9 +217,9 @@ Selected milestone stage: ${milestoneType}
 Milestone title: ${milestoneTitle}
 Milestone outcome: ${milestoneDescription}
 Progress already earned in this milestone: ${milestoneProgress}%
-Make every suggestion directly relevant to the goal and selected milestone. Respect the user's current progress: provide an achievable next action, not work that assumes later skills are already learned. Make the two tasks and two practice sessions distinct and specific. Task details and practice plans must describe concrete actions. Use durations from 10, 15, 25, 40, 50, 60, or 90 minutes. Do not include generic focus or motivation advice.`;
+Make every suggestion directly relevant to the goal and selected milestone. Respect the user's current progress: provide an achievable next action, not work that assumes later skills are already learned. Make the two tasks and two practice sessions distinct and specific. Task details and practice plans must describe concrete actions. Use durations from 10, 15, 25, or 40 minutes. Do not include generic focus or motivation advice.`;
     const prioritySchema = { type: 'STRING', enum: ['high', 'medium', 'low'] };
-    const durationSchema = { type: 'INTEGER', enum: [10, 15, 25, 40, 50, 60, 90] };
+    const durationSchema = { type: 'INTEGER' };
     const responseSchema = {
       type: 'OBJECT',
       properties: {
@@ -312,15 +312,25 @@ Make every suggestion directly relevant to the goal and selected milestone. Resp
     catch { return res.status(502).json({ error: 'Gemini returned invalid milestone suggestions.' }); }
     const normalizeItems = (items, descriptionField) => {
       if (!Array.isArray(items) || items.length !== 2) return null;
-      const allowedDurations = [10, 15, 25, 40, 50, 60, 90];
+      const allowedDurations = [10, 15, 25, 40];
+      const normalizeDuration = value => {
+        const numericValue = Number(value);
+        const clampedValue = Number.isFinite(numericValue)
+          ? Math.min(40, Math.max(10, numericValue))
+          : 25;
+        return allowedDurations.reduce((nearest, candidate) =>
+          Math.abs(candidate - clampedValue) < Math.abs(nearest - clampedValue)
+            ? candidate
+            : nearest
+        , allowedDurations[0]);
+      };
       const normalized = items.map(item => {
         if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
         const title = typeof item.title === 'string' ? item.title.trim() : '';
         const description = typeof item[descriptionField] === 'string' ? item[descriptionField].trim() : '';
         const priority = item.priority;
-        const duration = Number(item.duration);
-        if (!title || !description || !['high', 'medium', 'low'].includes(priority) ||
-            !allowedDurations.includes(duration)) return null;
+        const duration = normalizeDuration(item.duration);
+        if (!title || !description || !['high', 'medium', 'low'].includes(priority)) return null;
         return { title, [descriptionField]: description, priority, duration };
       });
       return normalized.every(Boolean) ? normalized : null;
