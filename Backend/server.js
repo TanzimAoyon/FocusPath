@@ -382,6 +382,9 @@ app.delete('/api/todos/:id', requireAuthenticatedUser, async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Focus Path Supabase REST API running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Focus Path Supabase REST API running on port ${PORT}`);
+  });
+}
+module.exports = app;

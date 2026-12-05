@@ -9,7 +9,7 @@ const stages=[
 ];
 const API_URL=(location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')
   ?'http://127.0.0.1:3000/api'
-  :'https://focuspath-backend-prototype.onrender.com/api';
+  :'/api';
 const $=id=>document.getElementById(id);let data=load();let currentStage=0,timerInt=null,timerRemaining=600;let authenticated=false,serverInitialized=false,activeAccount=null;let milestoneActionContext=null,milestoneRequestId=0,cloudSyncQueue=Promise.resolve(),cloudSyncWarningShown=false;
 function todayKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 data.todos=data.todos||[];data.practices=data.practices||[];data.history=data.history||[];data.focusByHour=data.focusByHour||{};data.pauseCount=data.pauseCount||0;
